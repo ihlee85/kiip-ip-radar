@@ -599,12 +599,14 @@ def main():
     log_candidate_stats(candidates)   # 선별 전 후보 통계 → data/stats.json (본문 미저장)
     new_items = classify(candidates, archive, kiip_titles)
     print(f"선별 {len(new_items)}건 (기본 상한 {DAILY_CAP}건 + 국가별 보장분)")
+    # 소급 재처리: 상세요약이 '아예 없는' 최근 7일 이내 기사만, 회당 12건
+    # (짧은 요약은 그대로 인정 — 재요약 반복으로 인한 비용 누수 방지, 2026-12-30)
+    week_ago = (_today_kst() - datetime.timedelta(days=7)).isoformat()
     backlog = [i for i in archive["items"]
                if not i.get("detail")
-               or i["detail"].count("\n\n") < 3
-               or len(i["detail"]) < 500][:30]  # 잔량 소진 후 12로 원복할 것
+               and i.get("date", "") >= week_ago][:12]
     if backlog:
-        print(f"소급 대상(상세요약 없는 기존 기사): {len(backlog)}건 함께 처리")
+        print(f"소급 대상(최근 7일 내 상세요약 없는 기사): {len(backlog)}건 함께 처리")
     enrich_details(new_items + backlog)
     archive["items"] = sorted(new_items + archive["items"],
                               key=lambda x: x["date"], reverse=True)
